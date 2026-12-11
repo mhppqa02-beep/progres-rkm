@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Progres RKM PQA W3</title>
+<meta name="claude:search" content="Aplikasi progres Rencana Kerja Harian (RKM) PQA: centang stand yang sudah selesai, lalu tabel Konvensional, Remote Sensing dan Coppice per umur menghitung Real, Sisa dan persentase otomatis. Mirip papan tulis rekap harian, dengan daftar stand per tanggal dan impor Excel RKM.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#0f3d2e">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1512);--ink:light-dark(#101418,#e8eee9);--mut:light-dark(#5a6670,#9aa8a0);--line:light-dark(#d5dcd8,#2c3832);--band:#0f3d2e;--acc:#ffd84a;--ok:light-dark(#1d7a4c,#5fd394);--card:light-dark(#f4f7f5,#16201b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font-weight:700}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--band);color:#fff;padding:22px 0 18px}
+header h1{margin:0;font-size:clamp(26px,4vw,40px);line-height:1.05;font-weight:800}
+header p{margin:6px 0 0;color:#cfe3d8}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:16px}
+.bar label{display:grid;gap:4px;font-size:13px;color:#cfe3d8}
+.bar input{min-height:44px;font-size:16px;border-radius:10px;border:0;padding:0 12px;color:#101418;background:#fff}
+#nama{width:180px}
+.bar button{background:#ffffff1a;color:#fff;border-color:#ffffff40}
+.bar .pri{background:var(--acc);color:#101418;border-color:var(--acc)}
+#stat{margin:10px 0 0;font-size:14px;color:#cfe3d8}#stat.warn{color:var(--acc);font-weight:700}
+#today{margin-top:10px;display:flex;flex-wrap:wrap;gap:8px}
+#today span{background:#ffffff1a;border-radius:999px;padding:4px 12px;font-size:14px}
+#today b{color:var(--acc)}
+</style>
+<header><div class="wrap">
+<h1 id="ttl">Progres RKM PQA</h1>
+<p id="sub">Centang stand yang sudah selesai. Real dan Sisa dihitung otomatis dan dibagikan ke semua petugas.</p>
+<div class="bar">
+<label>Tanggal laporan<input type="date" id="rdate"></label>
+<label>Nama petugas<input type="text" id="nama" placeholder="Nama Anda" autocomplete="name"></label>
+<button class="pri" id="copy">Salin rekap</button>
+<button id="sync">Muat ulang</button>
+<button id="imp">Impor Excel RKM</button>
+<input type="file" id="file" accept=".xlsx,.xls" hidden>
+</div>
+<p id="stat">Memuat…</p>
+<div id="today"></div>
+</div></header>
+
+<style>
+.boards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:16px;margin:20px auto}
+.bd{border:2px solid var(--ink);border-radius:6px;overflow-x:auto}
+.bd h2{margin:0;font-size:15px;padding:6px 10px;background:var(--card);border-bottom:2px solid var(--ink)}
+.bd table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px}
+.bd th,.bd td{border:1px solid var(--line);padding:5px 3px;text-align:center;white-space:nowrap}
+@media(max-width:600px){.bd table{font-size:12px}.bd th{font-size:10px}}
+.bd th{font-size:11px;color:var(--mut);font-weight:700}
+.bd td:first-child{font-weight:800}
+.bd tr.tot td{border-top:2px solid var(--ink);font-weight:800}
+.bd td.r{color:var(--ok);font-weight:700}
+.bd td.p0{color:var(--ok)}
+.bd .grp{font-size:12px;color:var(--ink)}
+</style>
+<main class="wrap">
+<section class="boards" id="boards"></section>
+
+<style>
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:28px 0 8px}
+.tools h2{margin:0;font-size:24px}
+.tools select{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 10px}
+.day{margin:14px 0;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.dh{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;background:var(--card);padding:8px 12px}
+.dh h3{margin:0;font-size:16px}
+.dh small{color:var(--mut)}
+.dh button{min-height:38px;font-size:14px}
+.row{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 12px;border-top:1px solid var(--line)}
+.row input{width:24px;height:24px;accent-color:var(--band);margin:0 auto}
+.row .st{font-weight:800}
+.row .mt{font-size:13px;color:var(--mut)}
+.row .rt{text-align:right;font-size:14px}
+.tag{display:inline-block;font-size:11px;font-weight:800;border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:2px}
+.K{background:#dfeee6;color:#0f3d2e}.R{background:#dbe8f7;color:#163f6e}.C{background:#fbecc8;color:#6b4a00}
+.row.done{background:light-dark(#f1f8f3,#13221a)}
+.row.done .st{text-decoration:line-through;text-decoration-color:var(--ok)}
+.dd{color:var(--ok);font-weight:700;font-size:13px}
+#msg{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:10px;opacity:0;pointer-events:none;transition:opacity .2s}
+#msg.on{opacity:1}
+footer{color:var(--mut);font-size:13px;margin:30px 0}
+footer button{min-height:38px;font-size:13px}
+</style>
+<div class="tools">
+<h2>Daftar stand per tanggal RO</h2>
+<label>Tampilkan <select id="flt"><option value="all">Semua</option><option value="sisa">Sisa saja</option><option value="done">Selesai saja</option></select></label>
+</div>
+<div id="list"></div>
+<footer>
+<p id="info"></p>
+<p>Data tersimpan di spreadsheet "RKM Progres". Centang yang dibuat tanpa sinyal disimpan di perangkat dan dikirim otomatis nanti.</p>
+</footer>
+</main>
+<div id="msg"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
+<script>
+{
+/* === Ganti dengan URL Web App GAS (diakhiri /exec) === */
+const API='https://script.google.com/macros/s/AKfycbzPMzkFqOnHgrN5mtlwxAoEuY8bWCQ8FtGn1XUyIhysElvXf5tadSWKgdweuTtmIBAREg/exec';
+
+const KETS=[['KONVENSIONAL','KONVENSIONAL','K'],['REMOTE SENSING','REMOTE SENSING','R'],['COPPICE','COPPICE','C']];
+const UM=[2,6,12,24,36];
+const KC='rkmCache_v1',KP='rkmPend_v1',KN='rkmNama_v1';
+const ld=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch(e){return d}};
+const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let srv=ld(KC,{title:'',rows:[],done:{},at:''});
+let pend=ld(KP,[]);
+let busy=false;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const k=r=>[r[2],r[4],r[5],r[1]].join('|');
+const f2=n=>n.toFixed(2);
+const fd=s=>{if(!s)return'';const p=String(s).split('-');return p.length===3?p[2]+'/'+p[1]:s};
+$('rdate').value=ymd(new Date());
+$('nama').value=ld(KN,'');
+$('nama').addEventListener('change',()=>sv(KN,$('nama').value.trim()));
+
+/* status centang = data server + perubahan yang belum terkirim */
+function doneMap(){
+  const m=Object.assign({},srv.done);
+  for(const o of pend){if(o.op==='set')m[o.key]=[o.date,o.nama];else delete m[o.key]}
+  return m;
+}
+function calc(dm){
+  const res={};const z=()=>({n:0,l:0,rn:0,rl:0,tn:0,tl:0});
+  for(const[ket] of KETS){res[ket]={T:z()};for(const u of UM)res[ket][u]=z()}
+  const rd=$('rdate').value;
+  for(const r of srv.rows){
+    const g=res[r[7]];if(!g)continue;
+    const dn=dm[k(r)];const dt=dn&&dn[0];
+    for(const u of [r[1],'T']){const c=g[u]||(g[u]=z());
+      c.n++;c.l+=r[6];
+      if(dt&&dt<=rd){c.rn++;c.rl+=r[6]}
+      if(dt===rd){c.tn++;c.tl+=r[6]}}
+  }
+  return res;
+}
+function status(msg,warn){const s=$('stat');s.textContent=msg;s.className=warn?'warn':''}
+function showStatus(){
+  if(pend.length)status(`${pend.length} perubahan belum terkirim — akan dikirim otomatis saat ada sinyal.`,true);
+  else status(srv.at?`Tersinkron ${srv.at}`:'Belum pernah tersinkron. Butuh sinyal untuk memuat data pertama kali.',!srv.at);
+}
+function render(){
+  const dm=doneMap();
+  $('ttl').textContent='Progres RKM '+(srv.title||'PQA');
+  const res=calc(dm);
+  $('boards').innerHTML=KETS.map(([ket,lab])=>{
+    const g=res[ket];
+    const tr=(u,lbl,cls)=>{const c=g[u];
+      if(!c.n)return`<tr${cls}><td>${lbl}</td>`+'<td>-</td>'.repeat(7)+'</tr>';
+      const sn=c.n-c.rn,sl=c.l-c.rl,p=c.l?sl/c.l*100:0;
+      return`<tr${cls}><td>${lbl}</td><td>${c.n}</td><td>${f2(c.l)}</td><td class="r">${c.rn||'-'}</td><td class="r">${c.rn?f2(c.rl):'-'}</td><td>${sn}</td><td>${f2(sl)}</td><td class="${p<0.005?'p0':''}">${(+p.toFixed(1))}%</td></tr>`};
+    return`<div class="bd"><h2>${lab}</h2><table><thead><tr><th rowspan="2">UMUR</th><th colspan="2" class="grp">RKM</th><th colspan="2" class="grp">REAL</th><th colspan="2" class="grp">SISA</th><th rowspan="2">%</th></tr><tr><th>STAND</th><th>LUAS</th><th>STAND</th><th>LUAS</th><th>STAND</th><th>LUAS</th></tr></thead><tbody>${UM.map(u=>tr(u,u,'')).join('')}${tr('T','TOTAL',' class="tot"')}</tbody></table></div>`}).join('');
+  const rd=$('rdate').value;
+  $('today').innerHTML=`<span>Selesai ${fd(rd)}:</span>`+KETS.map(([ket,lab])=>{const c=res[ket].T;return`<span>${lab} <b>+${c.tn}</b> stand · ${f2(c.tl)} ha</span>`}).join('');
+  const flt=$('flt').value;const days={};
+  srv.rows.forEach((r,i)=>{(days[r[0]]=days[r[0]]||[]).push(i)});
+  $('list').innerHTML=Object.keys(days).sort().map(d=>{
+    const ix=days[d];const nd=ix.filter(i=>dm[k(srv.rows[i])]).length;
+    const vis=ix.filter(i=>{const dn=!!dm[k(srv.rows[i])];return flt==='all'||(flt==='done'?dn:!dn)});
+    if(!vis.length)return'';
+    const lu=ix.reduce((a,i)=>a+srv.rows[i][6],0);
+    return`<div class="day"><div class="dh"><div><h3>RO ${esc(fd(d))}</h3><small>${ix.length} stand · ${f2(lu)} ha · selesai ${nd}/${ix.length}</small></div><button data-all="${esc(d)}">${nd===ix.length?'Batalkan semua':'Tandai semua selesai'}</button></div>`+
+    vis.map(i=>{const r=srv.rows[i];const dn=dm[k(r)];const c=KETS.find(x=>x[0]===r[7]);
+      return`<label class="row${dn?' done':''}"><input type="checkbox" data-i="${i}"${dn?' checked':''}><div><div class="st">${esc(r[4])} - ${esc(r[5])}<span class="tag ${c?c[2]:''}">${esc(c?c[1]:r[7])}</span></div><div class="mt">${esc(r[2])} · ${esc(r[3])} · Umur ${esc(r[1])} bln</div></div><div class="rt">${f2(r[6])} ha${dn?`<div class="dd">✓ ${esc(fd(dn[0]))}${dn[1]?' · '+esc(dn[1]):''}</div>`:''}</div></label>`}).join('')+'</div>'}).join('');
+  $('info').textContent=srv.rows.length?`${srv.rows.length} stand dalam RKM. Centang dibagikan ke semua petugas lewat spreadsheet.`:'';
+  showStatus();
+}
+const toast=t=>{const m=$('msg');m.textContent=t;m.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>m.classList.remove('on'),2400)};
+
+function take(j){
+  if(!j||!j.ok)throw new Error(j&&j.error||'Gagal');
+  const n=new Date();
+  srv={title:j.title,rows:j.rows,done:j.done,at:fd(ymd(n))+' '+pad(n.getHours())+':'+pad(n.getMinutes())};
+  sv(KC,srv);
+}
+async function post(body){
+  const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});
+  return r.json();
+}
+async function sync(){
+  if(busy||!/^https:/.test(API))return;
+  busy=true;let ok=false;
+  try{
+    if(pend.length){
+      const sent=pend.slice();
+      const j=await post({action:'ops',ops:sent});
+      take(j);
+      pend=pend.slice(sent.length);sv(KP,pend);
+    }else{
+      const r=await fetch(API);take(await r.json());
+    }
+    ok=true;
+  }catch(e){}
+  busy=false;render();
+  if(pend.length&&navigator.onLine)setTimeout(sync,ok?0:15000);
+}
+function change(ops){pend.push(...ops);sv(KP,pend);render();sync()}
+function needNama(){const n=$('nama').value.trim();if(!n){toast('Isi Nama petugas dulu');$('nama').focus();return null}sv(KN,n);return n}
+
+$('list').addEventListener('change',e=>{const i=e.target.dataset.i;if(i==null)return;
+  const r=srv.rows[+i];const nama=needNama();
+  if(!nama){e.target.checked=!e.target.checked;return}
+  change([e.target.checked?{op:'set',key:k(r),date:$('rdate').value,nama}:{op:'del',key:k(r)}])});
+$('list').addEventListener('click',e=>{const d=e.target.dataset.all;if(!d)return;e.preventDefault();
+  const nama=needNama();if(!nama)return;
+  const dm=doneMap();const rs=srv.rows.filter(r=>r[0]===d);const all=rs.every(r=>dm[k(r)]);
+  change(rs.filter(r=>all||!dm[k(r)]).map(r=>all?{op:'del',key:k(r)}:{op:'set',key:k(r),date:$('rdate').value,nama}))});
+$('rdate').addEventListener('change',render);
+$('flt').addEventListener('change',render);
+$('sync').addEventListener('click',()=>{toast('Memuat data terbaru…');sync()});
+window.addEventListener('online',sync);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
+setInterval(()=>{if(!document.hidden)sync()},60000);
+
+$('copy').addEventListener('click',async()=>{const res=calc(doneMap());const rd=$('rdate').value;
+  let t=`REKAP RKM ${srv.title}\nPer ${fd(rd)}\n`;
+  for(const[ket,lab]of KETS){const g=res[ket];t+=`\n*${lab}*\nUmur | RKM | Real | Sisa | %\n`;
+    for(const u of [...UM,'T']){const c=g[u];if(!c.n)continue;const sl=c.l-c.rl;
+      t+=`${u==='T'?'TOTAL':u} | ${c.n} / ${f2(c.l)} | ${c.rn} / ${f2(c.rl)} | ${c.n-c.rn} / ${f2(sl)} | ${+(c.l?sl/c.l*100:0).toFixed(1)}%\n`}
+    t+=`Hari ini: +${g.T.tn} stand / ${f2(g.T.tl)} ha\n`}
+  try{await navigator.clipboard.writeText(t);toast('Rekap disalin')}catch(e){toast('Gagal menyalin')}});
+
+$('imp').addEventListener('click',()=>$('file').click());
+$('file').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  if(!window.XLSX||!navigator.onLine){toast('Impor butuh sinyal');return}
+  toast('Membaca file…');
+  try{const buf=await f.arrayBuffer();
+    const names=XLSX.read(buf,{bookSheets:true}).SheetNames;
+    const nm=names.find(n=>/^RKM/i.test(n.trim()));if(!nm){toast('Sheet RKM tidak ditemukan');return}
+    const ws=XLSX.read(buf,{sheets:[nm],cellDates:true}).Sheets[nm];
+    const a=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null});
+    const hi=a.findIndex(r=>r&&r.some(v=>String(v).trim()==='Stand')&&r.some(v=>String(v).trim()==='Keterangan'));
+    if(hi<0){toast('Judul kolom tidak ditemukan');return}
+    const H=a[hi].map(v=>String(v??'').trim().toLowerCase());
+    const c=n=>H.findIndex(h=>h.startsWith(n));
+    const ci={t:c('tanggal ro'),u:c('umur'),un:c('unit'),b:c('blok'),cp:c('compt'),s:c('stand'),l:c('luas'),k:c('keterangan')};
+    let d=null;const rows=[];
+    for(const r of a.slice(hi+1)){if(!r)continue;const tv=r[ci.t];
+      if(tv instanceof Date)d=ymd(tv);
+      if(!r[ci.s]||!d)continue;
+      rows.push([d,Number(r[ci.u]),String(r[ci.un]??'').trim(),String(r[ci.b]??'').trim(),String(r[ci.cp]??'').trim(),String(r[ci.s]).trim(),Math.round(Number(r[ci.l])*100)/100||0,String(r[ci.k]??'').trim().toUpperCase()])}
+    if(!rows.length){toast('Tidak ada stand');return}
+    const pin=prompt(`${rows.length} stand dari sheet "${nm}" akan menggantikan RKM untuk semua petugas.\nMasukkan PIN admin untuk melanjutkan:`);
+    if(pin===null)return;
+    const title=prompt('Judul RKM (contoh: PQA W3 Lematang — Januari 2027):',srv.title||'');
+    toast('Mengirim RKM…');
+    take(await post({action:'import',pin,title:title||srv.title,rows}));render();toast(rows.length+' stand diimpor')}
+  catch(err){toast('Gagal: '+err.message)}});
+
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+render();sync();
+}
+
+</script>
+</body>
+</html>
