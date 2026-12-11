@@ -30,7 +30,7 @@ header h1{margin:0;font-size:clamp(26px,4vw,40px);line-height:1.05;font-weight:8
 header p{margin:6px 0 0;color:#cfe3d8}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:16px}
 .bar label{display:grid;gap:4px;font-size:13px;color:#cfe3d8}
-.bar input{min-height:44px;font-size:16px;border-radius:10px;border:0;padding:0 12px;color:#101418;background:#fff}
+.bar input,.bar select{min-height:44px;font-size:16px;border-radius:10px;border:0;padding:0 12px;color:#101418;background:#fff}
 #nama{width:180px}
 .bar button{background:#ffffff1a;color:#fff;border-color:#ffffff40}
 .bar .pri{background:var(--acc);color:#101418;border-color:var(--acc)}
@@ -44,7 +44,7 @@ header p{margin:6px 0 0;color:#cfe3d8}
 <p id="sub">Centang stand yang sudah selesai. Real dan Sisa dihitung otomatis dan dibagikan ke semua petugas.</p>
 <div class="bar">
 <label>Tanggal laporan<input type="date" id="rdate"></label>
-<label>Nama petugas<input type="text" id="nama" placeholder="Nama Anda" autocomplete="name"></label>
+<label>Nama petugas<select id="nama"><option value="">— Pilih nama —</option><option>Matsuda Mikio</option><option>Endang Jaya Priadi</option><option>Ahmad Syukri</option><option>Aldani</option><option>Andriyan Kontinus</option><option>Azis Sadewa</option><option>Dedi Setiawan</option><option>Dolli Sumitra</option><option>Haris Jonata</option><option>Iqbal Alkharim</option><option>Jemmi</option><option>Qhaly Fhale Rama A</option><option>Randi Oktaviansyah</option><option>Rinaldi Arga Wijaya</option><option>Torryal Giansya</option><option>Tumijan</option><option>Wisnu Prayuda</option><option>Sri Devi Aryani</option></select></label>
 <button class="pri" id="copy">Salin rekap</button>
 <button id="sync">Muat ulang</button>
 <button id="imp">Impor Excel RKM</button>
@@ -213,7 +213,7 @@ async function sync(){
   if(pend.length&&navigator.onLine)setTimeout(sync,ok?0:15000);
 }
 function change(ops){pend.push(...ops);sv(KP,pend);render();sync()}
-function needNama(){const n=$('nama').value.trim();if(!n){toast('Isi Nama petugas dulu');$('nama').focus();return null}sv(KN,n);return n}
+function needNama(){const n=$('nama').value.trim();if(!n){toast('Pilih Nama petugas dulu');$('nama').focus();return null}sv(KN,n);return n}
 
 $('list').addEventListener('change',e=>{const i=e.target.dataset.i;if(i==null)return;
   const r=srv.rows[+i];const nama=needNama();
