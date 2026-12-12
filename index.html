@@ -89,7 +89,8 @@ header p{margin:6px 0 0;color:#cfe3d8}
 .K{background:#dfeee6;color:#0f3d2e}.R{background:#dbe8f7;color:#163f6e}.C{background:#fbecc8;color:#6b4a00}
 .row.done{background:light-dark(#f1f8f3,#13221a)}
 .row.done .st{text-decoration:line-through;text-decoration-color:var(--ok)}
-.dd{color:var(--ok);font-weight:700;font-size:13px}
+.dd{color:var(--ok);font-weight:700;font-size:13px;min-height:1.5em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rt{white-space:nowrap}
 #msg{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:10px;opacity:0;pointer-events:none;transition:opacity .2s}
 #msg.on{opacity:1}
 footer{color:var(--mut);font-size:13px;margin:30px 0}
@@ -179,7 +180,7 @@ function render(){
     const lu=ix.reduce((a,i)=>a+srv.rows[i][6],0);
     return`<div class="day"><div class="dh"><div><h3>RO ${esc(fd(d))}</h3><small>${ix.length} stand · ${f2(lu)} ha · selesai ${nd}/${ix.length}</small></div><button data-all="${esc(d)}">${nd===ix.length?'Batalkan semua':'Tandai semua selesai'}</button></div>`+
     vis.map(i=>{const r=srv.rows[i];const dn=dm[k(r)];const c=KETS.find(x=>x[0]===r[7]);
-      return`<label class="row${dn?' done':''}"><input type="checkbox" data-i="${i}"${dn?' checked':''}><div><div class="st">${esc(r[4])} - ${esc(r[5])}<span class="tag ${c?c[2]:''}">${esc(c?c[1]:r[7])}</span></div><div class="mt">${esc(r[2])} · ${esc(r[3])} · Umur ${esc(r[1])} bln</div></div><div class="rt">${f2(r[6])} ha${dn?`<div class="dd">✓ ${esc(fd(dn[0]))}${dn[1]?' · '+esc(dn[1]):''}</div>`:''}</div></label>`}).join('')+'</div>'}).join('');
+      return`<label class="row${dn?' done':''}"><input type="checkbox" data-i="${i}"${dn?' checked':''}><div><div class="st">${esc(r[4])} - ${esc(r[5])}<span class="tag ${c?c[2]:''}">${esc(c?c[1]:r[7])}</span></div><div class="mt">${esc(r[2])} · ${esc(r[3])} · Umur ${esc(r[1])} bln</div><div class="dd">${dn?`✓ ${esc(fd(dn[0]))}${dn[1]?' · '+esc(dn[1]):''}`:'&nbsp;'}</div></div><div class="rt">${f2(r[6])} ha</div></label>`}).join('')+'</div>'}).join('');
   $('info').textContent=srv.rows.length?`${srv.rows.length} stand dalam RKM. Centang dibagikan ke semua petugas lewat spreadsheet.`:'';
   showStatus();
 }
@@ -230,13 +231,64 @@ window.addEventListener('online',sync);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
 setInterval(()=>{if(!document.hidden)sync()},60000);
 
-$('copy').addEventListener('click',async()=>{const res=calc(doneMap());const rd=$('rdate').value;
-  let t=`REKAP RKM ${srv.title}\nPer ${fd(rd)}\n`;
-  for(const[ket,lab]of KETS){const g=res[ket];t+=`\n*${lab}*\nUmur | RKM | Real | Sisa | %\n`;
-    for(const u of [...UM,'T']){const c=g[u];if(!c.n)continue;const sl=c.l-c.rl;
-      t+=`${u==='T'?'TOTAL':u} | ${c.n} / ${f2(c.l)} | ${c.rn} / ${f2(c.rl)} | ${c.n-c.rn} / ${f2(sl)} | ${+(c.l?sl/c.l*100:0).toFixed(1)}%\n`}
-    t+=`Hari ini: +${g.T.tn} stand / ${f2(g.T.tl)} ha\n`}
-  try{await navigator.clipboard.writeText(t);toast('Rekap disalin')}catch(e){toast('Gagal menyalin')}});
+/* === Rekap sebagai gambar PNG (satu gambar per tabel) === */
+function boardCanvas(lab,g,rd,title){
+  const S=2,cw=[78,64,96,64,96,64,96,70],W=cw.reduce((a,b)=>a+b,0)+32;
+  const rh=34,H=56+30+28+rh*5+38+40+16;
+  const c=document.createElement('canvas');c.width=W*S;c.height=H*S;
+  const x=c.getContext('2d');x.scale(S,S);
+  const F=(w,s)=>`${w} ${s}px Manrope, Arial, sans-serif`;
+  x.fillStyle='#fff';x.fillRect(0,0,W,H);
+  x.fillStyle='#0f3d2e';x.fillRect(0,0,W,56);
+  x.fillStyle='#fff';x.font=F(800,19);x.textBaseline='middle';x.textAlign='left';x.fillText(lab,16,20);
+  x.font=F(500,12);x.fillStyle='#cfe3d8';x.fillText(`${title} · per ${fd(rd)}`,16,41);
+  const L=16;let y=56;const cx=[];let px=L;for(const w of cw){cx.push(px);px+=w}
+  const R=px;
+  const cell=(i,yy,h,txt,o={})=>{const w=o.span?cw.slice(i,i+o.span).reduce((a,b)=>a+b,0):cw[i];
+    x.fillStyle=o.col||'#101418';x.font=F(o.w||500,o.s||14);x.textAlign='center';x.fillText(txt,cx[i]+w/2,yy+h/2)};
+  x.strokeStyle='#c9d1cc';x.lineWidth=1;
+  x.fillStyle='#f1f5f2';x.fillRect(L,y,R-L,58);
+  cell(0,y,58,'UMUR',{s:11,w:700,col:'#5a6670'});
+  [['RKM',1],['REAL',3],['SISA',5]].forEach(([t,i])=>cell(i,y,30,t,{span:2,s:12,w:800}));
+  cell(7,y,58,'%',{s:11,w:700,col:'#5a6670'});
+  [1,3,5].forEach(i=>{cell(i,y+30,28,'STAND',{s:10,w:700,col:'#5a6670'});cell(i+1,y+30,28,'LUAS',{s:10,w:700,col:'#5a6670'})});
+  x.beginPath();x.moveTo(cx[1],y+30);x.lineTo(cx[7],y+30);
+  for(let i=1;i<8;i++){const top=(i===2||i===4||i===6)?y+30:y;x.moveTo(cx[i]+.5,top);x.lineTo(cx[i]+.5,y+58)}
+  x.stroke();y+=58;
+  const row=(u,lbl,tot)=>{const c2=g[u],h=tot?38:rh;
+    x.beginPath();x.lineWidth=tot?2:1;x.strokeStyle=tot?'#101418':'#c9d1cc';x.moveTo(L,y+.5);x.lineTo(R,y+.5);x.stroke();x.lineWidth=1;x.strokeStyle='#c9d1cc';
+    const w=tot?800:500;cell(0,y,h,String(lbl),{w:800});
+    if(!c2.n){for(let i=1;i<8;i++)cell(i,y,h,'-',{w,col:'#8a958f'})}
+    else{const sn=c2.n-c2.rn,sl=c2.l-c2.rl,p=c2.l?sl/c2.l*100:0;
+      const v=[c2.n,f2(c2.l),c2.rn||'-',c2.rn?f2(c2.rl):'-',sn,f2(sl),(+p.toFixed(1))+'%'];
+      v.forEach((t,j)=>cell(j+1,y,h,String(t),{w:j===2||j===3?700:w,col:j===2||j===3?'#1d7a4c':(j===6&&p<0.005?'#1d7a4c':'#101418')}))}
+    x.beginPath();for(let i=1;i<8;i++){x.moveTo(cx[i]+.5,y);x.lineTo(cx[i]+.5,y+h)}x.stroke();
+    y+=h};
+  UM.forEach(u=>row(u,u,false));row('T','TOTAL',true);
+  x.lineWidth=2;x.strokeStyle='#101418';x.strokeRect(L,56,R-L,y-56);
+  x.fillStyle='#101418';x.font=F(700,13);x.textAlign='left';
+  x.fillText(`Selesai ${fd(rd)}: +${g.T.tn} stand · ${f2(g.T.tl)} ha`,L,y+20);
+  return c;
+}
+const toBlob=c=>new Promise(r=>c.toBlob(r,'image/png'));
+$('copy').addEventListener('click',async()=>{
+  try{await document.fonts.ready}catch(e){}
+  const res=calc(doneMap());const rd=$('rdate').value;const title=srv.title||'RKM';
+  const cs=KETS.map(([ket,lab])=>boardCanvas(lab,res[ket],rd,title));
+  const blobs=await Promise.all(cs.map(toBlob));
+  const files=blobs.map((b,i)=>new File([b],`Rekap_${KETS[i][2]}_${rd}.png`,{type:'image/png'}));
+  /* Ponsel: bagikan 3 gambar langsung ke WhatsApp */
+  if(navigator.canShare&&navigator.canShare({files})){
+    try{await navigator.share({files,title:'Rekap RKM '+fd(rd)});return}catch(e){if(e&&e.name==='AbortError')return}
+  }
+  /* PC: salin 1 gambar gabungan (3 tabel bertumpuk) untuk Ctrl+V di WhatsApp Web */
+  const all=document.createElement('canvas');all.width=cs[0].width;all.height=cs.reduce((a,c)=>a+c.height,0);
+  const ax=all.getContext('2d');let yy=0;for(const c of cs){ax.drawImage(c,0,yy);yy+=c.height}
+  const ab=await toBlob(all);
+  try{await navigator.clipboard.write([new ClipboardItem({'image/png':ab})]);toast('Gambar disalin — tempel (Ctrl+V) di WhatsApp');return}catch(e){}
+  const a=document.createElement('a');a.href=URL.createObjectURL(ab);a.download=`Rekap_RKM_${rd}.png`;document.body.appendChild(a);a.click();a.remove();
+  toast('Gambar diunduh');
+});
 
 $('imp').addEventListener('click',()=>$('file').click());
 $('file').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
@@ -244,7 +296,7 @@ $('file').addEventListener('change',async e=>{const f=e.target.files[0];e.target
   toast('Membaca file…');
   try{const buf=await f.arrayBuffer();
     const names=XLSX.read(buf,{bookSheets:true}).SheetNames;
-    const nm=names.find(n=>/^RKM/i.test(n.trim()));if(!nm){toast('Sheet RKM tidak ditemukan');return}
+    const nm=names.find(n=>/RKM/i.test(n));if(!nm){toast('Sheet RKM tidak ditemukan');return}
     const ws=XLSX.read(buf,{sheets:[nm],cellDates:true}).Sheets[nm];
     const a=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null});
     const hi=a.findIndex(r=>r&&r.some(v=>String(v).trim()==='Stand')&&r.some(v=>String(v).trim()==='Keterangan'));
